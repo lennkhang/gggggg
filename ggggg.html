@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Note App Glass — Search Nâng Cao</title>
+
+<style>
+/* --- Base --- */
+:root{
+  --glass-bg: rgba(255,255,255,0.15);
+  --glass-strong: rgba(255,255,255,0.22);
+  --accent: rgba(0,0,0,0.8);
+}
+*{box-sizing:border-box}
+body {
+  margin:0; font-family:Inter, Arial, Helvetica, sans-serif;
+  background-image:url('https://i.pinimg.com/1200x/9b/2d/6b/9b2d6b08256945ee197ee07325812e5b.jpg');
+  background-size:cover; background-position:center;
+  background-repeat:no-repeat; background-attachment:fixed;
+  color:var(--accent);
+}
+
+/* Glass */
+.glass { backdrop-filter: blur(12px); background:var(--glass-bg); border:2px solid black; border-radius:12px; }
+
+/* HEADER */
+header {
+  width:100%; padding:14px 20px;
+  display:flex; justify-content:center; align-items:center;
+  color:black; font-weight:700;
+  background: rgba(255,255,255,0.12);
+  border-bottom:2px solid black; backdrop-filter:blur(8px);
+}
+
+/* GRID */
+#notesGrid {
+  padding:18px;
+  display:grid;
+  grid-template-columns: repeat(auto-fill,minmax(220px,1fr));
+  gap:18px;
+}
+
+/* NOTE CARD */
+.noteCard {
+  padding:12px;
+  min-height:100px;
+  max-height:150px;
+  border-radius:12px;
+  border:2px solid black;
+  background:rgba(255,255,255,0.12);
+  backdrop-filter:blur(8px);
+  color:black;
+  cursor:pointer;
+  overflow:hidden;
+  transition:.15s;
+  position:relative;
+}
+.noteCard:hover { background: rgba(255,255,255,0.22); transform:translateY(-4px); }
+
+/* BOTTOM TOOLBAR */
+#bottomToolbar {
+  position:fixed;
+  left:50%;
+  transform:translateX(-50%);
+  bottom:18px;
+  width:clamp(320px, 70%, 920px);
+  padding:10px 14px;
+  border-radius:12px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:12px;
+  z-index:9999;
+  background: rgba(255,255,255,0.08);
+  border:2px solid black;
+  box-shadow: 0 14px 30px rgba(0,0,0,0.18);
+}
+
+/* Buttons */
+button { cursor:pointer; font-family:inherit; }
+#createBtnBottom, #trashBtnBottom, #homeBtnBottom {
+  padding:10px 14px; border-radius:10px; border:2px solid black;
+  background:transparent; color:black; font-weight:700;
+}
+#createBtnBottom:hover, #trashBtnBottom:hover, #homeBtnBottom:hover { background:rgba(255,255,255,0.22); }
+
+/* Search: compact */
+.search-compact {
+  display:flex; align-items:center; gap:10px;
+  transition:all .18s ease;
+}
+.search-wrapper {
+  position:relative; display:flex; align-items:center;
+  border-radius:10px; overflow:visible;
+}
+.search-icon {
+  position:absolute; left:8px; pointer-events:none; font-size:14px; opacity:0.85;
+}
+#searchInput {
+  padding:8px 12px 8px 32px;
+  border-radius:10px; border:2px solid black;
+  background:rgba(255,255,255,0.18);
+  font-size:14px; width:200px; transition:width .18s ease, background .18s;
+}
+#searchInput:focus { width:320px; background:rgba(255,255,255,0.26); outline:none; }
+
+/* filter button */
+#searchFiltersBtn {
+  padding:8px 10px; border-radius:8px; border:2px solid black; background:transparent; font-weight:600;
+}
+#searchFiltersBtn:hover{ background:rgba(255,255,255,0.14); }
+
+/* autocomplete dropdown (compact) */
+.autocomplete {
+  position:absolute; top:42px; left:0; right:0;
+  background:rgba(255,255,255,0.95); color:black;
+  border:2px solid black; border-radius:10px; padding:8px;
+  max-height:320px; overflow:auto; z-index:11005;
+  box-shadow:0 10px 30px rgba(0,0,0,0.25);
+}
+.suggest-item {
+  padding:8px; border-radius:8px; display:flex; justify-content:space-between; gap:10px; align-items:flex-start;
+  cursor:pointer; margin-bottom:6px; transition:background .12s;
+}
+.suggest-item:hover{ background:rgba(0,0,0,0.04); }
+.suggest-meta { font-size:12px; opacity:0.7; }
+
+/* highlight */
+mark.match { background: #ffeb6b; padding:0 2px; border-radius:3px; }
+
+/* Spotlight modal */
+#spotlightBg {
+  position:fixed; inset:0; background:rgba(0,0,0,0.45); display:none; align-items:center; justify-content:center; z-index:11000;
+}
+#spotlightBox {
+  width:min(880px,94%); padding:18px; border-radius:12px; background:rgba(255,255,255,0.98); border:2px solid black;
+  box-shadow:0 20px 60px rgba(0,0,0,0.35); color:black;
+}
+#spotlightInput {
+  width:100%; padding:14px 16px; font-size:18px; border-radius:10px; border:2px solid black;
+}
+#spotlightResults { margin-top:10px; max-height:360px; overflow:auto; }
+
+/* Filters panel (dropdown) */
+#filtersPanel {
+  position:absolute; right:0; top:42px; z-index:10020;
+  background:rgba(255,255,255,0.98); border:2px solid black; border-radius:10px; padding:10px; width:260px;
+  box-shadow:0 12px 30px rgba(0,0,0,0.18);
+  display:none;
+}
+.filter-row { display:flex; align-items:center; justify-content:space-between; padding:6px 4px; }
+.filter-row label { font-weight:600; font-size:13px; }
+
+/* small hint */
+.hint { font-size:12px; opacity:0.75; }
+
+/* Editor & other boxes */
+#editorBg {
+  position:fixed; inset:0;
+  background:rgba(0,0,0,0.5); backdrop-filter:blur(4px);
+  display:none; justify-content:center; align-items:center; z-index:12000;
+}
+#editorBox {
+  width:700px; padding:20px; border-radius:12px;
+  background:rgba(255,255,255,0.2); border:2px solid black;
+  backdrop-filter:blur(12px);
+  animation:popup .18s ease-out;
+  position:relative;
+}
+@keyframes popup {
+  from{transform:scale(.98);opacity:0;}
+  to{transform:scale(1);opacity:1;}
+}
+#editorContent { display:flex; gap:15px; }
+#editorTitle { width:100%; padding:10px; border-radius:10px; border:2px solid black; background:rgba(255,255,255,0.1); color:black; margin-bottom:10px; }
+#editorContent textarea { flex:1; height:300px; padding:10px; border-radius:10px; border:2px solid black; background:rgba(255,255,255,0.1); color:black; resize:none; }
+.audio-box { flex:1; max-height:300px; overflow-y:auto; background:rgba(255,255,255,0.25); padding:10px; border-radius:10px; border:2px solid black; }
+.audio-box button, .audio-box input[type=file] { margin-top:10px; padding:8px 12px; border-radius:8px; border:2px solid black; cursor:pointer; background:rgba(255,255,255,0.6); }
+.editorButtons { display:flex; justify-content:space-between; margin-top:10px; }
+.editorButtons button { padding:10px 16px; border-radius:10px; border:2px solid black; background:rgba(255,255,255,0.15); color:black; font-weight:bold; }
+.editorButtons button:hover { background:rgba(255,255,255,0.25); }
+
+@media (max-width:720px){
+  #searchInput:focus { width:220px; }
+  #spotlightBox { width:94%; }
+  #editorBox { width:92%; }
+}
+</style>
+</head>
+
+<body>
+
+<header class="glass">
+  <h2>Ghi chú</h2>
+</header>
+
+<div id="notesGrid"></div>
+
+<!-- EDITOR -->
+<div id="editorBg">
+  <div id="editorBox" class="glass">
+
+    <button id="closeEditorBtn" onclick="closeEditor()"
+      style="position:absolute; top:10px; right:10px; background:none; border:none; font-size:20px; cursor:pointer;">✖</button>
+
+    <input id="editorTitle" placeholder="Tiêu đề...">
+
+    <div id="editorContent">
+      <textarea id="editorText" placeholder="Nhập ghi chú..."></textarea>
+
+      <div class="audio-box">
+        <h3>🎧 Âm thanh</h3>
+
+        <b>Tải từ máy:</b><br>
+        <input type="file" accept="audio/*" id="audioUpload"><br>
+
+        <div id="audioList"></div>
+
+        <hr style="margin:10px 0;">
+
+        <b>Thu âm:</b><br>
+        <button id="startRec">Bắt đầu</button>
+        <button id="stopRec" disabled>Dừng</button>
+      </div>
+    </div>
+
+    <div class="editorButtons">
+      <button id="saveBtn">Lưu</button>
+      <button id="deleteBtn">Xoá</button>
+    </div>
+  </div>
+</div>
+
+<!-- Spotlight (Ctrl+K) -->
+<div id="spotlightBg">
+  <div id="spotlightBox" class="glass">
+    <input id="spotlightInput" placeholder="Tìm ghi chú (Ctrl+K để mở / Esc để đóng) ...">
+    <div id="spotlightResults"></div>
+    <div style="margin-top:8px; display:flex; justify-content:space-between; align-items:center;">
+      <div class="hint">Nhấn Enter để mở, ↑/↓ để chọn.</div>
+      <div class="hint">Bộ lọc: <span id="spotlightFilterLabel">Tiêu đề + Nội dung</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTTOM TOOLBAR -->
+<div id="bottomToolbar" class="glass" aria-hidden="false">
+  <div style="display:flex; gap:8px; align-items:center;">
+    <button id="createBtnBottom">Tạo note</button>
+    <button id="trashBtnBottom">Thùng rác</button>
+    <button id="homeBtnBottom">Trang chủ</button>
+  </div>
+
+  <div class="search-compact" style="position:relative;">
+    <div class="search-wrapper">
+      <span class="search-icon">🔍</span>
+      <input id="searchInput" placeholder="Tìm ghi chú..." autocomplete="off">
+      <div id="autocompleteBox" class="autocomplete" style="display:none;"></div>
+    </div>
+
+    <button id="searchFiltersBtn">Bộ lọc ▾</button>
+
+    <div id="filtersPanel" class="glass" aria-hidden="true">
+      <div style="font-weight:800; margin-bottom:8px;">Tùy chọn tìm kiếm</div>
+      <div class="filter-row">
+        <label>Tiêu đề</label>
+        <input type="checkbox" id="filterTitle" checked>
+      </div>
+      <div class="filter-row">
+        <label>Nội dung</label>
+        <input type="checkbox" id="filterContent" checked>
+      </div>
+      <div class="filter-row">
+        <label>Có âm thanh</label>
+        <input type="checkbox" id="filterHasAudio">
+      </div>
+      <hr style="margin:8px 0;">
+      <div style="display:flex; gap:8px; justify-content:flex-end;">
+        <button id="filtersApply">Áp dụng</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* -------------------------
+   Data & storage helpers
+   ------------------------- */
+let editIndex = null;
+let isEditingTrash = false;
+let mediaRecorder = null;
+let audioChunks = [];
+let currentNote = null;
+
+/* storage helpers */
+const loadNotes = () => JSON.parse(localStorage.getItem("notes") || "[]");
+const loadTrash = () => JSON.parse(localStorage.getItem("trash") || "[]");
+const saveNotes = a => localStorage.setItem("notes", JSON.stringify(a));
+const saveTrash = a => localStorage.setItem("trash", JSON.stringify(a));
+
+/* DOM refs */
+const notesGrid = document.getElementById("notesGrid");
+const editorBg = document.getElementById("editorBg");
+const editorTitle = document.getElementById("editorTitle");
+const editorText = document.getElementById("editorText");
+
+const searchInput = document.getElementById("searchInput");
+const autocompleteBox = document.getElementById("autocompleteBox");
+const searchFiltersBtn = document.getElementById("searchFiltersBtn");
+const filtersPanel = document.getElementById("filtersPanel");
+const filterTitle = document.getElementById("filterTitle");
+const filterContent = document.getElementById("filterContent");
+const filterHasAudio = document.getElementById("filterHasAudio");
+const filtersApply = document.getElementById("filtersApply");
+
+const spotlightBg = document.getElementById("spotlightBg");
+const spotlightInput = document.getElementById("spotlightInput");
+const spotlightResults = document.getElementById("spotlightResults");
+const spotlightFilterLabel = document.getElementById("spotlightFilterLabel");
+
+/* -------------------------
+   Utility: escape RegExp & HTML
+   ------------------------- */
+function escapeRegExp(string) {
+  return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+function escapeHtml(unsafe) {
+  if (!unsafe) return "";
+  return unsafe.replace(/[&<>"'`=\/]/g, function (s) {
+    return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '/': '&#x2F;', '`': '&#x60;', '=': '&#x3D;' })[s];
+  });
+}
+
+/* -------------------------
+   Rendering notes (home / trash)
+   ------------------------- */
+function renderNotes(){
+  const grid=notesGrid; grid.innerHTML="";
+  const notes = loadNotes();
+  if(notes.length === 0){
+    grid.innerHTML = `<div style="padding:18px; color:#222; background:rgba(255,255,255,0.85); border-radius:10px;">Không có ghi chú — bấm "Tạo note" để thêm.</div>`;
+    return;
+  }
+  notes.forEach((note,i)=>{
+    const div=document.createElement("div");
+    div.className="noteCard glass";
+    div.innerHTML = `
+      <b style="font-size:16px;">${escapeHtml(note.title || "(Không tiêu đề)")}</b><br>
+      <span class="card-text-snippet">${escapeHtml(truncateText(note.text || "", 120))}</span>
+    `;
+    div.onclick=()=>openEditor(i,false);
+    grid.appendChild(div);
+  });
+}
+
+function truncateText(txt, len){
+  if(!txt) return "";
+  return txt.length>len ? txt.slice(0,len).trim()+"…" : txt;
+}
+
+/* -------------------------
+   Trash rendering
+   ------------------------- */
+function renderTrash(){
+  const grid=notesGrid; grid.innerHTML="";
+  let trash = loadTrash();
+
+  if(trash.length === 0){
+    grid.innerHTML = `<div style="padding:18px; color:#222; background:rgba(255,255,255,0.95); border-radius:10px;">Thùng rác trống.</div>`;
+    return;
+  }
+
+  trash.forEach((note,i)=>{
+    const card=document.createElement("div");
+    card.className="noteCard glass";
+    card.style.background="rgba(255,150,150,0.25)";
+    card.style.borderColor="red";
+
+    const top=document.createElement("div");
+    top.style="display:flex; justify-content:space-between; margin-bottom:6px;";
+
+    const keep=document.createElement("button");
+    keep.innerText="🟢 Giữ";
+    keep.style="background:rgba(0,255,0,0.3); border:2px solid green; border-radius:6px; padding:4px;";
+    keep.onclick=e=>{
+      e.stopPropagation();
+      let notes=loadNotes();
+      notes.unshift(note);
+      trash.splice(i,1);
+      saveNotes(notes); saveTrash(trash);
+      renderTrash();
+    };
+
+    const del=document.createElement("button");
+    del.innerText="❌ Xoá";
+    del.style="background:rgba(255,0,0,0.3); border:2px solid red; border-radius:6px; padding:4px;";
+    del.onclick=e=>{
+      e.stopPropagation();
+      if(confirm("Xoá vĩnh viễn?")){
+        trash.splice(i,1);
+        saveTrash(trash);
+        renderTrash();
+      }
+    };
+
+    top.appendChild(keep);
+    top.appendChild(del);
+    card.appendChild(top);
+
+    const content=document.createElement("div");
+    content.innerHTML = `
+      <b style="font-size:16px;">${escapeHtml(note.title || "(Không tiêu đề)")}</b><br>
+      <span>${escapeHtml(truncateText(note.text || "", 180))}</span>
+    `;
+    card.appendChild(content);
+
+    grid.appendChild(card);
+  });
+}
+
+/* -------------------------
+   File -> base64
+   ------------------------- */
+function fileToBase64(file){
+  return new Promise(res=>{
+    const reader=new FileReader();
+    reader.onload=()=>res(reader.result);
+    reader.onerror=()=>res(null);
+    reader.readAsDataURL(file);
+  });
+}
+
+/* -------------------------
+   Audio upload & record (editor)
+   ------------------------- */
+document.getElementById("audioUpload").onchange = async function(){
+  if(!currentNote) return;
+  const file=this.files[0]; if(!file) return;
+  const base64 = await fileToBase64(file);
+  if(!base64) { alert("Không thể đọc file audio."); return; }
+  if(!currentNote.audioFiles) currentNote.audioFiles=[];
+  currentNote.audioFiles.push(base64);
+  displayAudioList();
+  // clear input so same file can be re-selected later
+  this.value = "";
+};
+
+document.getElementById("startRec").onclick = async ()=>{
+  try{
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    mediaRecorder=new MediaRecorder(stream);
+    audioChunks=[];
+    mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+    mediaRecorder.onstop=async()=>{
+      const blob=new Blob(audioChunks,{type:"audio/webm"});
+      const base64=await fileToBase64(blob);
+      if(!currentNote) currentNote = { title: "", text: "", audioFiles: [] };
+      if(!currentNote.audioFiles) currentNote.audioFiles=[];
+      currentNote.audioFiles.push(base64);
+      displayAudioList();
+      // stop tracks
+      stream.getTracks().forEach(t=>t.stop());
+    };
+    mediaRecorder.start();
+    document.getElementById("startRec").disabled=true;
+    document.getElementById("stopRec").disabled=false;
+  }catch(err){
+    alert("Không thể truy cập mic: " + (err.message || err));
+  }
+};
+
+document.getElementById("stopRec").onclick = ()=>{
+  if(mediaRecorder && mediaRecorder.state !== "inactive") mediaRecorder.stop();
+  document.getElementById("startRec").disabled=false;
+  document.getElementById("stopRec").disabled=true;
+};
+
+function displayAudioList(){
+  const audioList=document.getElementById("audioList");
+  audioList.innerHTML="";
+  if(!currentNote || !currentNote.audioFiles) return;
+  currentNote.audioFiles.forEach((src,i)=>{
+    const wrap=document.createElement("div");
+    wrap.style="display:flex; align-items:center; margin-bottom:6px; gap:8px;";
+    const audio=document.createElement("audio");
+    audio.controls=true; audio.src=src;
+    audio.style.maxWidth = "220px";
+    const del=document.createElement("button");
+    del.innerText="❌"; del.style="background:rgba(255,0,0,0.4); border:1px solid red; padding:4px; border-radius:6px;";
+    del.onclick=()=>{ currentNote.audioFiles.splice(i,1); displayAudioList(); };
+    wrap.appendChild(audio); wrap.appendChild(del); audioList.appendChild(wrap);
+  });
+}
+
+/* -------------------------
+   Editor open/close/save/delete
+   ------------------------- */
+function openEditor(index=null, isTrash=false){
+  editIndex=index;
+  isEditingTrash=isTrash;
+
+  if(index !== null){
+    const arr = isTrash ? loadTrash() : loadNotes();
+    // deep clone to avoid accidental mutation before save
+    currentNote = JSON.parse(JSON.stringify(arr[index] || { title:"", text:"", audioFiles:[] }));
+  } else {
+    currentNote = { title:"", text:"", audioFiles:[] };
+  }
+
+  editorTitle.value=currentNote.title || "";
+  editorText.value=currentNote.text || "";
+  displayAudioList();
+
+  editorBg.style.display="flex";
+  // focus title
+  setTimeout(()=>editorTitle.focus(),80);
+}
+
+function closeEditor(){
+  editorBg.style.display="none";
+  currentNote=null; editIndex=null; isEditingTrash=false;
+}
+
+function saveEditor(){
+  if(isEditingTrash) { alert("Không thể sửa trong thùng rác!"); return; }
+  if(!currentNote) return;
+
+  currentNote.title = editorTitle.value.trim() || "(Không tiêu đề)";
+  currentNote.text  = editorText.value.trim();
+
+  // ensure audioFiles exists
+  if(!Array.isArray(currentNote.audioFiles)) currentNote.audioFiles = [];
+
+  let notes = loadNotes();
+  if(editIndex === null){
+    notes.unshift(currentNote);
+  } else {
+    // if editIndex might be out-of-date (e.g. after reordering), attempt to replace index safely
+    if(editIndex >= 0 && editIndex < notes.length) notes[editIndex] = currentNote;
+    else notes.unshift(currentNote);
+  }
+  saveNotes(notes);
+  closeEditor();
+  renderNotes();
+}
+
+function deleteFromEditor(){
+  if(isEditingTrash) return alert("Không thể xoá trong thùng rác!");
+  if(editIndex === null){ closeEditor(); return; }
+
+  let notes=loadNotes();
+  let trash=loadTrash();
+  // move (use original saved note)
+  trash.unshift(notes[editIndex]);
+  notes.splice(editIndex,1);
+  saveNotes(notes); saveTrash(trash);
+  closeEditor(); renderNotes();
+}
+
+document.getElementById("saveBtn").addEventListener("click", saveEditor);
+document.getElementById("deleteBtn").addEventListener("click", deleteFromEditor);
+
+/* close editor with Esc */
+document.addEventListener("keydown", (e)=>{
+  if(e.key === "Escape"){
+    if(editorBg.style.display === "flex") closeEditor();
+  }
+});
+
+/* -------------------------
+   Search core logic
+   ------------------------- */
+
+/**
+ * build searchable list with basic metadata
+ * returns array of {idx, title, text, hasAudio}
+ */
+function getSearchPool(){
+  const notes = loadNotes();
+  return notes.map((n, i) => ({
+    idx: i,
+    title: (n.title || "").toString(),
+    text: (n.text || "").toString(),
+    hasAudio: Array.isArray(n.audioFiles) && n.audioFiles.length>0
+  }));
+}
+
+/* highlight helper: returns html with <mark class="match"> around matches */
+function highlightText(text, query){
+  if(!query) return escapeHtml(text);
+  const q = escapeRegExp(query);
+  try {
+    const re = new RegExp(q,'ig');
+    return escapeHtml(text).replace(re, m => `<mark class="match">${m}</mark>`);
+  } catch(e) {
+    return escapeHtml(text);
+  }
+}
+
+/* Query search with filters */
+function querySearch(rawQuery, {title=true, content=true, hasAudioOnly=false, limit=8} = {}){
+  const q = (rawQuery||"").trim();
+  if(!q && !hasAudioOnly) return [];
+  const pool = getSearchPool();
+
+  const results = [];
+  const qLower = q.toLowerCase();
+
+  for (const item of pool) {
+    let score = 0;
+    let matchedIn = null;
+
+    if(hasAudioOnly){
+      if(item.hasAudio) { score = 1; matchedIn = 'audio'; }
+      else continue;
+    }
+
+    if(q){
+      if(title && item.title.toLowerCase().includes(qLower)){
+        score += 10;
+        matchedIn = matchedIn ? matchedIn + ",title" : "title";
+      }
+      if(content && item.text.toLowerCase().includes(qLower)){
+        score += 6;
+        matchedIn = matchedIn ? matchedIn + ",text" : "text";
+      }
+      if(!title && !content) continue; // nothing to search
+      if(score===0) continue;
+    }
+
+    results.push({
+      idx:item.idx, title:item.title, text:item.text, hasAudio:item.hasAudio, score, matchedIn
+    });
+  }
+
+  // sort by score desc, then idx desc (recent first)
+  results.sort((a,b) => (b.score - a.score) || (b.idx - a.idx));
+  return results.slice(0, limit);
+}
+
+/* -------------------------
+   Autocomplete UI (compact)
+   ------------------------- */
+let autocompleteSelectedIndex = -1;
+function showAutocomplete(query){
+  const tt = {
+    title: filterTitle.checked,
+    content: filterContent.checked,
+    hasAudioOnly: filterHasAudio.checked
+  };
+  const list = querySearch(query, tt);
+  if(list.length===0){
+    hideAutocomplete(); return;
+  }
+  autocompleteBox.innerHTML = "";
+  list.forEach((r, i) => {
+    const item = document.createElement("div");
+    item.className="suggest-item";
+
+    const left = document.createElement("div");
+    left.style.flex="1";
+
+    const titleHTML = highlightText(r.title || "(Không tiêu đề)", query);
+    const snippet = snippetWithHighlight(r.text || "", query, 80);
+
+    left.innerHTML = `<div style="font-weight:800;">${titleHTML}</div><div style="font-size:13px; margin-top:6px;">${snippet}</div>`;
+
+    const right = document.createElement("div");
+    right.style.textAlign="right";
+    right.innerHTML = `<div class="suggest-meta">${r.hasAudio ? "🎧" : ""}</div><div class="suggest-meta">#${r.idx+1}</div>`;
+
+    item.appendChild(left); item.appendChild(right);
+
+    item.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openEditor(r.idx,false);
+      hideAutocomplete();
+    });
+
+    item.addEventListener('mouseover', ()=> setAutocompleteHover(i));
+    autocompleteBox.appendChild(item);
+  });
+  autocompleteBox.style.display="block";
+  autocompleteSelectedIndex = -1;
+}
+
+/* snippet with highlight */
+function snippetWithHighlight(text, query, len){
+  if(!text) return "";
+  const q = (query||"").trim();
+  if(!q) {
+    return escapeHtml(text.length>len ? text.slice(0,len).trim()+"…" : text);
+  }
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  let snippet = "";
+  if(idx === -1) {
+    snippet = text.slice(0, len);
+  } else {
+    const start = Math.max(0, idx - Math.floor(len/3));
+    snippet = (start>0 ? "…":"") + text.slice(start, start + len) + (start + len < text.length ? "…" : "");
+  }
+  return highlightText(snippet, q);
+}
+
+/* hide autocomplete */
+function hideAutocomplete(){ autocompleteBox.style.display="none"; autocompleteBox.innerHTML=""; autocompleteSelectedIndex = -1; }
+
+/* keyboard nav for autocomplete */
+function setAutocompleteHover(i){
+  const children = Array.from(autocompleteBox.children);
+  children.forEach((c, idx) => c.style.background = (idx===i) ? "rgba(0,0,0,0.04)" : "transparent");
+  autocompleteSelectedIndex = i;
+}
+function autocompleteKeyDown(e){
+  const children = Array.from(autocompleteBox.children);
+  if(children.length===0) return;
+  if(e.key === "ArrowDown"){ e.preventDefault(); let ni = Math.min(children.length-1, autocompleteSelectedIndex+1); setAutocompleteHover(ni); children[ni]?.scrollIntoView({block:"nearest"}); }
+  else if(e.key === "ArrowUp"){ e.preventDefault(); let ni = Math.max(0, autocompleteSelectedIndex-1); setAutocompleteHover(ni); children[ni]?.scrollIntoView({block:"nearest"}); }
+  else if(e.key === "Enter"){ e.preventDefault(); if(autocompleteSelectedIndex>=0){ children[autocompleteSelectedIndex].click(); } else { children[0]?.click(); } }
+  else if(e.key === "Escape"){ hideAutocomplete(); }
+}
+
+/* -------------------------
+   Spotlight (Ctrl+K)
+   ------------------------- */
+let spotlightSelected = -1;
+function openSpotlight(){
+  spotlightBg.style.display="flex";
+  spotlightInput.value = searchInput.value || "";
+  updateSpotlightFilterLabel();
+  spotlightInput.focus();
+  updateSpotlightResults();
+}
+function closeSpotlight(){ spotlightBg.style.display="none"; spotlightResults.innerHTML=""; spotlightSelected=-1; }
+function updateSpotlightFilterLabel(){
+  const parts = [];
+  if(filterTitle.checked) parts.push("Tiêu đề");
+  if(filterContent.checked) parts.push("Nội dung");
+  if(filterHasAudio.checked) parts.push("Có âm thanh");
+  spotlightFilterLabel.innerText = parts.length ? parts.join(" + ") : "Không có";
+}
+function updateSpotlightResults(){
+  const q = spotlightInput.value;
+  const results = querySearch(q, { title: filterTitle.checked, content: filterContent.checked, hasAudioOnly: filterHasAudio.checked, limit: 30 });
+  spotlightResults.innerHTML = "";
+  if(results.length===0){
+    spotlightResults.innerHTML = `<div style="padding:10px;color:#555">Không tìm thấy kết quả</div>`;
+    return;
+  }
+  results.forEach((r, i) => {
+    const row = document.createElement("div");
+    row.className = "suggest-item";
+    row.style.marginBottom = "8px";
+    row.innerHTML = `<div style="flex:1">
+        <div style="font-weight:800;">${highlightText(r.title || "(Không tiêu đề)", spotlightInput.value)}</div>
+        <div style="font-size:13px;margin-top:6px;">${snippetWithHighlight(r.text || "", spotlightInput.value, 180)}</div>
+      </div>
+      <div style="text-align:right;">
+        <div class="suggest-meta">${r.hasAudio ? "🎧" : ""}</div>
+        <div class="suggest-meta">#${r.idx+1}</div>
+      </div>`;
+    row.addEventListener("click", ()=>{ openEditor(r.idx,false); closeSpotlight(); });
+    row.addEventListener("mouseover", ()=> { setSpotlightHover(i); });
+    spotlightResults.appendChild(row);
+  });
+  spotlightSelected = -1;
+}
+function setSpotlightHover(i){
+  const children = Array.from(spotlightResults.children);
+  children.forEach((c, idx) => c.style.background = (idx===i) ? "rgba(0,0,0,0.04)" : "transparent");
+  spotlightSelected = i;
+}
+
+/* keyboard for spotlight */
+spotlightInput.addEventListener("keydown", (e) => {
+  const kids = Array.from(spotlightResults.children);
+  if(e.key === "ArrowDown"){ e.preventDefault(); let ni = Math.min(kids.length-1, spotlightSelected+1); setSpotlightHover(ni); kids[ni]?.scrollIntoView({block:"nearest"}); }
+  else if(e.key === "ArrowUp"){ e.preventDefault(); let ni = Math.max(0, spotlightSelected-1); setSpotlightHover(ni); kids[ni]?.scrollIntoView({block:"nearest"}); }
+  else if(e.key === "Enter"){ e.preventDefault(); if(spotlightSelected>=0) kids[spotlightSelected].click(); else kids[0]?.click(); }
+  else if(e.key === "Escape"){ closeSpotlight(); searchInput.focus(); }
+});
+
+/* spotlight input -> live update */
+spotlightInput.addEventListener("input", updateSpotlightResults);
+
+/* click outside spotlight to close */
+spotlightBg.addEventListener("click", (e)=>{
+  if(e.target === spotlightBg) closeSpotlight();
+});
+
+/* -------------------------
+   Events: search input
+   ------------------------- */
+searchInput.addEventListener("input", (e)=>{
+  const q = e.target.value;
+  if(q.trim().length===0 && !filterHasAudio.checked){ hideAutocomplete(); return; }
+  showAutocomplete(q);
+});
+
+searchInput.addEventListener("keydown", (e)=>{
+  if(e.key === "k" && (e.ctrlKey || e.metaKey)){ e.preventDefault(); openSpotlight(); return; }
+  autocompleteKeyDown(e);
+});
+
+/* click outside filtersPanel to close */
+document.addEventListener("click", (e)=>{
+  if(!filtersPanel.contains(e.target) && e.target !== searchFiltersBtn) filtersPanel.style.display = "none";
+  // click outside autocomplete -> hide
+  if(!autocompleteBox.contains(e.target) && e.target !== searchInput) hideAutocomplete();
+});
+
+/* toggle filters panel */
+searchFiltersBtn.addEventListener("click", (e)=>{
+  e.stopPropagation();
+  filtersPanel.style.display = (filtersPanel.style.display === "block") ? "none" : "block";
+});
+
+/* apply filters: update spotlight label and requery */
+filtersApply.addEventListener("click", ()=>{
+  filtersPanel.style.display = "none";
+  updateSpotlightFilterLabel();
+  // refresh autocomplete if visible
+  if(autocompleteBox.style.display==="block") showAutocomplete(searchInput.value);
+});
+
+/* global keyboard shortcuts */
+document.addEventListener("keydown", (e)=>{
+  if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){ e.preventDefault(); openSpotlight(); }
+  if(e.key === "Escape"){
+    if(spotlightBg.style.display === "flex") closeSpotlight();
+    else hideAutocomplete();
+  }
+});
+
+/* -------------------------
+   Buttons: create / trash / home
+   ------------------------- */
+document.getElementById("createBtnBottom").onclick = ()=>openEditor(null);
+document.getElementById("trashBtnBottom").onclick = ()=>{
+  document.getElementById("searchInput").value = "";
+  renderTrash();
+};
+document.getElementById("homeBtnBottom").onclick  = ()=>{
+  document.getElementById("searchInput").value = "";
+  closeEditor(); renderNotes();
+};
+
+/* -------------------------
+   Helpers: initial seed if empty (optional)
+   ------------------------- */
+(function seedIfEmpty(){
+  const existing = loadNotes();
+  if(existing.length===0){
+    const demo = [
+      { title:"Gợi ý: Mua Laptop", text:"Cần mua laptop mới: ưu tiên CPU mạnh, RAM >=16GB. Nhớ kiểm tra pin.", audioFiles:[] },
+      { title:"Bài tập Hoá", text:"Làm bài trang 32, 33. Ghi chú: phản ứng oxi hoá khử.", audioFiles:[] },
+      { title:"Ghi âm ý tưởng", text:"Ý tưởng podcast về học tập và kỹ năng mềm.", audioFiles:[] }
+    ];
+    saveNotes(demo);
+  }
+})();
+
+/* -------------------------
+   Init
+   ------------------------- */
+renderNotes();
+
+</script>
+
+</body>
+</html>
+
+
